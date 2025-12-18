@@ -1,0 +1,20 @@
+{
+  "name": "solar-system-vr",
+  "version": "1.0.0",
+  "description": "A 3D solar system simulation using A-Frame.",
+  "main": "index.html",
+  "scripts": {
+    "start": "http-server ."
+  },
+  "dependencies": {
+    "aframe": "^1.2.0"
+  },
+  "keywords": [
+    "A-Frame",
+    "3D",
+    "solar system",
+    "simulation"
+  ],
+  "author": "Your Name",
+  "license": "MIT"
+}

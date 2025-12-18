@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar System Demo</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+</head>
+<body>
+    <a-scene>
+        <a-assets>
+            <a-asset-item id="sun" src="../assets/models/sun.glb"></a-asset-item>
+            <a-asset-item id="earth" src="../assets/models/earth.glb"></a-asset-item>
+            <a-asset-item id="moon" src="../assets/models/moon.glb"></a-asset-item>
+            <a-asset-item id="planet-placeholder" src="../assets/models/planet_placeholder.gltf"></a-asset-item>
+        </a-assets>
+
+        <a-entity gltf-model="#sun" position="0 1 -5" scale="2 2 2"></a-entity>
+        <a-entity gltf-model="#earth" position="3 1 -5" scale="1 1 1" animation="property: position; to: 3 1 -6; dir: alternate; dur: 2000; loop: true"></a-entity>
+        <a-entity gltf-model="#moon" position="3.5 1 -5" scale="0.5 0.5 0.5" animation="property: position; to: 3.5 1 -6; dir: alternate; dur: 1000; loop: true"></a-entity>
+
+        <a-sky color="#000"></a-sky>
+    </a-scene>
+    <script src="../js/main.js"></script>
+</body>
+</html>

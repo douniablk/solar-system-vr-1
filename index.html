@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Solar System VR — Three.js Complete</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+    }
+    #canvas-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #hud {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(0, 0, 0, 0.9);
+      padding: 20px;
+      border-radius: 12px;
+      max-width: 380px;
+      backdrop-filter: blur(15px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      z-index: 100;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    }
+    #hud h2 {
+      margin: 0 0 15px 0;
+      font-size: 26px;
+      color: #29b6f6;
+      text-align: center;
+      text-shadow: 0 0 10px rgba(41, 182, 246, 0.5);
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 14px;
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-label { color: #aaa; font-weight: 500; }
+    .stat-value { color: #fff; font-weight: 700; }
+    .controls {
+      margin-top: 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      flex: 1;
+      min-width: 100px;
+      padding: 12px;
+      background: linear-gradient(135deg, #29b6f6, #1e88e5);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 15px rgba(41, 182, 246, 0.3);
+    }
+    .btn:hover { 
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(41, 182, 246, 0.5);
+    }
+    .btn.secondary {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05));
+      box-shadow: none;
+    }
+    .btn.secondary:hover {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.1));
+    }
+    #info-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: rgba(0, 0, 0, 0.9);
+      padding: 20px;
+      border-radius: 12px;
+      max-width: 450px;
+      backdrop-filter: blur(15px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      display: none;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    #info-panel h3 {
+      margin: 0 0 12px 0;
+      color: #29b6f6;
+      font-size: 22px;
+      text-shadow: 0 0 10px rgba(41, 182, 246, 0.5);
+    }
+    #info-panel p {
+      margin: 8px 0;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #ddd;
+    }
+    .loading {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 28px;
+      color: #29b6f6;
+      z-index: 200;
+      text-shadow: 0 0 20px rgba(41, 182, 246, 0.8);
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    #orbit-toggle {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+    }
+    @media (max-width: 768px) {
+      #hud {
+        top: 10px;
+        right: 10px;
+        left: 10px;
+        max-width: none;
+      }
+      #info-panel {
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="loading" id="loading">⚡ Loading Solar System...</div>
+  
+  <div id="canvas-container"></div>
+
+  <div id="hud">
+    <h2 id="selected-name">🌌 Solar System</h2>
+    <div class="stat-row">
+      <span class="stat-label">Object:</span>
+      <span class="stat-value" id="object-name">None</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Radius (km):</span>
+      <span class="stat-value" id="object-radius">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Distance from Sun (M km):</span>
+      <span class="stat-value" id="object-distance">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Orbital Period:</span>
+      <span class="stat-value" id="object-period">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Average Temperature:</span>
+      <span class="stat-value" id="object-temp">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Moons:</span>
+      <span class="stat-value" id="object-moons">—</span>
+    </div>
+    <div class="controls">
+      <button class="btn" id="btn-reset">🎯 Reset View</button>
+      <button class="btn secondary" id="btn-pause">⏸ Pause</button>
+      <button class="btn secondary" id="btn-speed">⚡ Speed: 1x</button>
+    </div>
+  </div>
+
+  <div id="orbit-toggle">
+    <button class="btn secondary" id="btn-orbits">👁 Hide Orbits</button>
+  </div>
+
+  <div id="info-panel">
+    <h3 id="info-title">ℹ️ Information</h3>
+    <p id="info-text"></p>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ==================== INITIAL SETUP ====================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000); // Pure black space
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 10000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    // ==================== CAMERA CONTROLS ====================
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 15;
+    controls.maxDistance = 5000;
+    controls.enablePan = true;
+    controls.zoomSpeed = 1.2;
+
+    camera.position.set(100, 150, 250);
+    controls.update();
+
+    // ==================== LIGHTING ====================
+    const ambientLight = new THREE.AmbientLight(0x404040, 1.2);
+    scene.add(ambientLight);
+
+    const hemisphereLight = new THREE.HemisphereLight(0x4488ff, 0x222222, 0.8);
+    scene.add(hemisphereLight);
+
+    const sunLight = new THREE.PointLight(0xfff4e6, 5.5, 2000, 2);
+    sunLight.position.set(0, 0, 0);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    scene.add(sunLight);
+
+    // ==================== REALISTIC MILKY WAY ====================
+    function createMilkyWayTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2048;
+      canvas.height = 2048;
+      const ctx = canvas.getContext('2d');
+      
+      // Pure black background
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, 2048, 2048);
+      
+      // Subtle Milky Way band (very faint white/grey)
+      ctx.save();
+      ctx.translate(1024, 1024);
+      ctx.globalAlpha = 0.08;
+      
+      for (let arm = 0; arm < 3; arm++) {
+        const armAngle = (arm / 3) * Math.PI * 2;
+        ctx.rotate(armAngle);
+        
+        const armGradient = ctx.createRadialGradient(0, 0, 200, 0, 0, 700);
+        armGradient.addColorStop(0, 'rgba(240, 240, 255, 0.3)');
+        armGradient.addColorStop(0.5, 'rgba(200, 200, 220, 0.15)');
+        armGradient.addColorStop(1, 'rgba(150, 150, 180, 0)');
+        
+        ctx.fillStyle = armGradient;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 700, 150, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      
+      // Distant stars (very small and faint)
+      ctx.globalAlpha = 0.6;
+      for (let i = 0; i < 5000; i++) {
+        const x = Math.random() * 2048;
+        const y = Math.random() * 2048;
+        const size = Math.random() * 1;
+        const brightness = Math.random() * 0.5;
+        
+        ctx.fillStyle = `rgba(${240 + Math.random() * 15}, ${240 + Math.random() * 15}, ${255}, ${brightness})`;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // Create Milky Way skybox
+    const milkyWayTexture = createMilkyWayTexture();
+    const milkyWayGeometry = new THREE.SphereGeometry(4500, 64, 64);
+    const milkyWayMaterial = new THREE.MeshBasicMaterial({
+      map: milkyWayTexture,
+      side: THREE.BackSide,
+      transparent: true,
+      opacity: 1
+    });
+    const milkyWaySphere = new THREE.Mesh(milkyWayGeometry, milkyWayMaterial);
+    scene.add(milkyWaySphere);
+
+    // ==================== REALISTIC STARFIELD ====================
+    const starGeometry = new THREE.BufferGeometry();
+    const starCount = 10000;
+    const starPositions = new Float32Array(starCount * 3);
+    const starColors = new Float32Array(starCount * 3);
+    
+    for (let i = 0; i < starCount; i++) {
+      const i3 = i * 3;
+      const radius = 1000 + Math.random() * 3500;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos((Math.random() * 2) - 1);
+      
+      starPositions[i3] = radius * Math.sin(phi) * Math.cos(theta);
+      starPositions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      starPositions[i3 + 2] = radius * Math.cos(phi);
+      
+      // White stars only (realistic)
+      const brightness = 0.8 + Math.random() * 0.2;
+      starColors[i3] = brightness;
+      starColors[i3 + 1] = brightness;
+      starColors[i3 + 2] = brightness;
+    }
+    
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+    
+    const starMaterial = new THREE.PointsMaterial({ 
+      size: 1.2, 
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9
+    });
+    const stars = new THREE.Points(starGeometry, starMaterial);
+    scene.add(stars);
+
+    // ==================== PROCEDURAL PLANET TEXTURES ====================
+    function createMercuryTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      ctx.fillStyle = '#8c7853';
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Craters
+      for (let i = 0; i < 100; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const radius = Math.random() * 20 + 5;
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        gradient.addColorStop(0, '#6a5d47');
+        gradient.addColorStop(1, '#4a3d37');
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createVenusTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      const gradient = ctx.createLinearGradient(0, 0, 512, 512);
+      gradient.addColorStop(0, '#ffd700');
+      gradient.addColorStop(0.5, '#ffb700');
+      gradient.addColorStop(1, '#ff9500');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Cloud patterns
+      ctx.globalAlpha = 0.3;
+      for (let i = 0; i < 50; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const radius = Math.random() * 40 + 20;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createEarthTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      ctx.fillStyle = '#0066cc';
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Continents
+      ctx.fillStyle = '#2d8659';
+      for (let i = 0; i < 15; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const width = Math.random() * 100 + 50;
+        const height = Math.random() * 80 + 40;
+        ctx.beginPath();
+        ctx.ellipse(x, y, width, height, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // White clouds
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      for (let i = 0; i < 30; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const radius = Math.random() * 30 + 10;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createMarsTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      ctx.fillStyle = '#cc4422';
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Dark patches
+      ctx.fillStyle = '#992211';
+      for (let i = 0; i < 30; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const radius = Math.random() * 50 + 20;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // Polar ice caps
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 512, 30);
+      ctx.fillRect(0, 482, 512, 30);
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createJupiterTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Bands
+      for (let y = 0; y < 512; y += 40) {
+        const colors = ['#d4a574', '#c89664', '#b88654', '#a87644'];
+        ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        ctx.fillRect(0, y, 512, 40);
+      }
+      
+      // Great Red Spot
+      const grs = ctx.createRadialGradient(350, 300, 0, 350, 300, 50);
+      grs.addColorStop(0, '#ff6644');
+      grs.addColorStop(1, '#cc4422');
+      ctx.fillStyle = grs;
+      ctx.beginPath();
+      ctx.ellipse(350, 300, 60, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSaturnTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Pale yellow bands
+      for (let y = 0; y < 512; y += 30) {
+        const colors = ['#f4e4c1', '#ead5a0', '#e0c690', '#d6b780'];
+        ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        ctx.fillRect(0, y, 512, 30);
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createUranusTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      const gradient = ctx.createLinearGradient(0, 0, 512, 512);
+      gradient.addColorStop(0, '#66ddff');
+      gradient.addColorStop(0.5, '#44ccee');
+      gradient.addColorStop(1, '#33bbdd');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createNeptuneTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      const gradient = ctx.createLinearGradient(0, 0, 512, 512);
+      gradient.addColorStop(0, '#4466ff');
+      gradient.addColorStop(0.5, '#3355ee');
+      gradient.addColorStop(1, '#2244dd');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Dark spot
+      const spot = ctx.createRadialGradient(200, 200, 0, 200, 200, 40);
+      spot.addColorStop(0, 'rgba(0, 0, 50, 0.8)');
+      spot.addColorStop(1, 'rgba(0, 0, 50, 0)');
+      ctx.fillStyle = spot;
+      ctx.fillRect(160, 160, 80, 80);
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSunTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+      gradient.addColorStop(0, '#fff5e6');
+      gradient.addColorStop(0.3, '#ffdd44');
+      gradient.addColorStop(0.6, '#ff8800');
+      gradient.addColorStop(0.85, '#ff4400');
+      gradient.addColorStop(1, '#cc2200');
+      
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      ctx.globalCompositeOperation = 'overlay';
+      for (let i = 0; i < 80; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const radius = Math.random() * 30 + 10;
+        const flareGradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        flareGradient.addColorStop(0, 'rgba(255, 255, 200, 0.8)');
+        flareGradient.addColorStop(0.5, 'rgba(255, 150, 0, 0.4)');
+        flareGradient.addColorStop(1, 'rgba(255, 100, 0, 0)');
+        ctx.fillStyle = flareGradient;
+        ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // ==================== PLANETS DATA ====================
+    const planetsData = {
+      sol: { 
+        name: 'Sun', radius: 12, distance: 0, emissive: 0xffaa00, 
+        emissiveIntensity: 2, orbital: 0, rotation: 0.003, realRadius: 695700, 
+        realDistance: 0, period: 0, temp: '5778 K', moons: 0,
+        texture: createSunTexture(),
+        info: '⭐ The Sun is a G-type star containing 99.86% of the solar system\'s mass. It generates energy through nuclear fusion of hydrogen into helium.'
+      },
+      mercury: { 
+        name: 'Mercury', radius: 1.2, distance: 25, emissive: 0x4a4a4a, 
+        orbital: 0.04, rotation: 0.015, realRadius: 2440, realDistance: 57.9, period: 88, 
+        emissiveIntensity: 0.2, temp: '167°C', moons: 0,
+        texture: createMercuryTexture(),
+        info: '☿ Mercury is the smallest planet and closest to the Sun. Its surface is covered with craters and has no significant atmosphere.'
+      },
+      venus: { 
+        name: 'Venus', radius: 2.2, distance: 38, emissive: 0xffa500, 
+        orbital: 0.015, rotation: -0.004, realRadius: 6052, realDistance: 108.2, period: 225, 
+        emissiveIntensity: 0.3, temp: '464°C', moons: 0,
+        texture: createVenusTexture(),
+        info: '♀ Venus is the hottest planet due to its dense CO₂ atmosphere. It rotates in the opposite direction to other planets.'
+      },
+      earth: { 
+        name: 'Earth', radius: 2.4, distance: 52, emissive: 0x0066cc, 
+        orbital: 0.01, rotation: 0.02, realRadius: 6371, realDistance: 149.6, period: 365, 
+        emissiveIntensity: 0.2, temp: '15°C', moons: 1,
+        texture: createEarthTexture(),
+        info: '🌍 Earth is the only known planet with life. It has an oxygen-rich atmosphere and 71% of its surface is covered by water.'
+      },
+      mars: { 
+        name: 'Mars', radius: 1.5, distance: 68, emissive: 0xcc2200, 
+        orbital: 0.008, rotation: 0.018, realRadius: 3390, realDistance: 227.9, period: 687, 
+        emissiveIntensity: 0.2, temp: '-63°C', moons: 2,
+        texture: createMarsTexture(),
+        info: '♂ Mars, the red planet, has the highest mountains and deepest canyons in the solar system. It shows evidence of ancient water.'
+      },
+      jupiter: { 
+        name: 'Jupiter', radius: 8, distance: 105, emissive: 0xdd8844, 
+        orbital: 0.002, rotation: 0.045, realRadius: 69911, realDistance: 778.5, period: 4333, 
+        emissiveIntensity: 0.2, temp: '-108°C', moons: 79,
+        texture: createJupiterTexture(),
+        info: '♃ Jupiter is the largest planet in the solar system. Its Great Red Spot is a storm that has been active for over 400 years.'
+      },
+      saturn: { 
+        name: 'Saturn', radius: 6.5, distance: 145, emissive: 0xddbb66, 
+        orbital: 0.0009, rotation: 0.038, realRadius: 58232, realDistance: 1433.5, period: 10759, 
+        emissiveIntensity: 0.2, temp: '-139°C', moons: 82,
+        texture: createSaturnTexture(),
+        info: '♄ Saturn is famous for its spectacular ring system made of ice and rock. It is the least dense planet in the solar system.'
+      },
+      uranus: { 
+        name: 'Uranus', radius: 3.8, distance: 190, emissive: 0x44aadd, 
+        orbital: 0.0004, rotation: 0.03, realRadius: 25362, realDistance: 2872.5, period: 30687, 
+        emissiveIntensity: 0.2, temp: '-197°C', moons: 27,
+        texture: createUranusTexture(),
+        info: '⛢ Uranus is unique for its nearly horizontal rotation (98°). It has faint rings and a methane atmosphere giving it a blue color.'
+      },
+      neptune: { 
+        name: 'Neptune', radius: 3.6, distance: 235, emissive: 0x2244dd, 
+        orbital: 0.0001, rotation: 0.032, realRadius: 24622, realDistance: 4495.1, period: 60190, 
+        emissiveIntensity: 0.2, temp: '-201°C', moons: 14,
+        texture: createNeptuneTexture(),
+        info: '♆ Neptune is the most distant planet and has the fastest winds in the solar system (up to 2,100 km/h). Its blue color is due to atmospheric methane.'
+      }
+    };
+
+    // ==================== CREATE CELESTIAL BODIES ====================
+    const celestialBodies = {};
+    const orbitLines = [];
+    let orbitsVisible = true;
+
+    Object.keys(planetsData).forEach(key => {
+      const data = planetsData[key];
+      
+      const geometry = new THREE.SphereGeometry(data.radius, 64, 64);
+      
+      let material;
+      if (key === 'sol') {
+        material = new THREE.MeshBasicMaterial({
+          map: data.texture,
+          emissive: data.emissive,
+          emissiveIntensity: data.emissiveIntensity
+        });
+      } else {
+        material = new THREE.MeshLambertMaterial({
+          map: data.texture,
+          emissive: data.emissive,
+          emissiveIntensity: data.emissiveIntensity || 0
+        });
+      }
+      
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.userData = { ...data, key };
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      
+      if (key === 'sol') {
+        mesh.position.set(0, 0, 0);
+        
+        const coronaGeometry1 = new THREE.SphereGeometry(data.radius * 1.25, 32, 32);
+        const coronaMaterial1 = new THREE.MeshBasicMaterial({
+          color: 0xffdd00,
+          transparent: true,
+          opacity: 0.2,
+          side: THREE.BackSide
+        });
+        const corona1 = new THREE.Mesh(coronaGeometry1, coronaMaterial1);
+        mesh.add(corona1);
+        
+        const coronaGeometry2 = new THREE.SphereGeometry(data.radius * 1.5, 32, 32);
+        const coronaMaterial2 = new THREE.MeshBasicMaterial({
+          color: 0xff8800,
+          transparent: true,
+          opacity: 0.1,
+          side: THREE.BackSide
+        });
+        const corona2 = new THREE.Mesh(coronaGeometry2, coronaMaterial2);
+        mesh.add(corona2);
+        
+        scene.add(mesh);
+      } else {
+        const orbitCurve = new THREE.EllipseCurve(0, 0, data.distance, data.distance, 0, 2 * Math.PI, false, 0);
+        const orbitPoints = orbitCurve.getPoints(128);
+        const orbitGeometry = new THREE.BufferGeometry().setFromPoints(
+          orbitPoints.map(p => new THREE.Vector3(p.x, 0, p.y))
+        );
+        const orbitMaterial = new THREE.LineBasicMaterial({ 
+          color: 0x666666, 
+          opacity: 0.5, 
+          transparent: true 
+        });
+        const orbitLine = new THREE.Line(orbitGeometry, orbitMaterial);
+        scene.add(orbitLine);
+        orbitLines.push(orbitLine);
+        
+        mesh.position.set(data.distance, 0, 0);
+        mesh.userData.angle = Math.random() * Math.PI * 2;
+        scene.add(mesh);
+      }
+      
+      celestialBodies[key] = mesh;
+    });
+
+    // ==================== RINGS ====================
+    const saturnRingGeometry = new THREE.RingGeometry(9, 15, 64);
+    const saturnRingMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffddaa,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.8
+    });
+    const saturnRings = new THREE.Mesh(saturnRingGeometry, saturnRingMaterial);
+    saturnRings.rotation.x = Math.PI / 2 + (27 * Math.PI / 180);
+    celestialBodies.saturn.add(saturnRings);
+
+    const uranusRingGeometry = new THREE.RingGeometry(5.5, 7, 64);
+    const uranusRingMaterial = new THREE.MeshBasicMaterial({
+      color: 0xaaeeff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.6
+    });
+    const uranusRings = new THREE.Mesh(uranusRingGeometry, uranusRingMaterial);
+    uranusRings.rotation.x = Math.PI / 2 + (98 * Math.PI / 180);
+    celestialBodies.uranus.add(uranusRings);
+
+    // ==================== MOONS ====================
+    const moonGeometry = new THREE.SphereGeometry(0.6, 32, 32);
+    const moonMaterial = new THREE.MeshLambertMaterial({ 
+      color: 0xcccccc,
+      emissive: 0x444444,
+      emissiveIntensity: 0.2
+    });
+    const earthMoon = new THREE.Mesh(moonGeometry, moonMaterial);
+    earthMoon.userData = {
+      name: 'Moon',
+      parentKey: 'earth',
+      distance: 5,
+      angle: 0,
+      orbital: 0.05,
+      realRadius: 1737,
+      realDistance: 0.384,
+      temp: '-20°C',
+      moons: 0,
+      info: '🌙 The Moon is Earth\'s only natural satellite. It influences tides and stabilizes Earth\'s rotational axis.'
+    };
+    celestialBodies.earth.add(earthMoon);
+    celestialBodies.moon_earth = earthMoon;
+
+    const createMoon = (parent, name, distance, size, orbitalSpeed) => {
+      const geom = new THREE.SphereGeometry(size, 16, 16);
+      const mat = new THREE.MeshLambertMaterial({ 
+        color: 0xaaaaaa,
+        emissive: 0x333333,
+        emissiveIntensity: 0.2
+      });
+      const moon = new THREE.Mesh(geom, mat);
+      moon.userData = {
+        name,
+        parentKey: parent,
+        distance,
+        angle: Math.random() * Math.PI * 2,
+        orbital: orbitalSpeed,
+        realRadius: size * 10,
+        realDistance: distance * 0.1
+      };
+      celestialBodies[parent].add(moon);
+      celestialBodies[`${name.toLowerCase()}_${parent}`] = moon;
+    };
+
+    createMoon('mars', 'Phobos', 2.5, 0.3, 0.08);
+    createMoon('mars', 'Deimos', 3.8, 0.2, 0.05);
+    createMoon('jupiter', 'Io', 12, 0.8, 0.03);
+    createMoon('jupiter', 'Europa', 15, 0.7, 0.025);
+    createMoon('jupiter', 'Ganymede', 18, 1.0, 0.02);
+    createMoon('jupiter', 'Callisto', 22, 0.9, 0.015);
+    createMoon('saturn', 'Titan', 18, 1.2, 0.018);
+
+    // ==================== ASTEROID BELT ====================
+    const asteroidCount = 3000;
+    const asteroidGeometry = new THREE.BufferGeometry();
+    const asteroidPositions = new Float32Array(asteroidCount * 3);
+    
+    for (let i = 0; i < asteroidCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 75 + Math.random() * 15;
+      const height = (Math.random() - 0.5) * 3;
+      
+      asteroidPositions[i * 3] = Math.cos(angle) * radius;
+      asteroidPositions[i * 3 + 1] = height;
+      asteroidPositions[i * 3 + 2] = Math.sin(angle) * radius;
+    }
+    
+    asteroidGeometry.setAttribute('position', new THREE.BufferAttribute(asteroidPositions, 3));
+    const asteroidMaterial = new THREE.PointsMaterial({ 
+      color: 0x888888, 
+      size: 0.3,
+      transparent: true,
+      opacity: 0.7
+    });
+    const asteroidBelt = new THREE.Points(asteroidGeometry, asteroidMaterial);
+    scene.add(asteroidBelt);
+
+    // ==================== RAYCASTER ====================
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+
+    window.addEventListener('click', (event) => {
+      if (event.target.tagName === 'BUTTON') return;
+      
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const meshObjects = [];
+      Object.values(celestialBodies).forEach(obj => {
+        if (obj.isMesh) meshObjects.push(obj);
+        if (obj.children) {
+          obj.children.forEach(child => {
+            if (child.isMesh && child.userData.name) meshObjects.push(child);
+          });
+        }
+      });
+      
+      const intersects = raycaster.intersectObjects(meshObjects);
+
+      if (intersects.length > 0) {
+        const object = intersects[0].object;
+        updateHUD(object.userData);
+        showInfoPanel(object.userData);
+      }
+    });
+
+    // ==================== UPDATE HUD ====================
+    function updateHUD(data) {
+      document.getElementById('selected-name').textContent = `🌌 ${data.name}`;
+      document.getElementById('object-name').textContent = data.name;
+      document.getElementById('object-radius').textContent = data.realRadius ? data.realRadius.toLocaleString('en-US') : '—';
+      document.getElementById('object-distance').textContent = data.realDistance ? data.realDistance.toLocaleString('en-US') : '—';
+      document.getElementById('object-period').textContent = data.period ? `${data.period.toLocaleString('en-US')} days` : '—';
+      document.getElementById('object-temp').textContent = data.temp || '—';
+      document.getElementById('object-moons').textContent = data.moons !== undefined ? data.moons : '—';
+    }
+
+    function showInfoPanel(data) {
+      const panel = document.getElementById('info-panel');
+      document.getElementById('info-title').textContent = `ℹ️ ${data.name}`;
+      document.getElementById('info-text').textContent = data.info || 'No information available.';
+      panel.style.display = 'block';
+      setTimeout(() => { panel.style.display = 'none'; }, 8000);
+    }
+
+    // ==================== CONTROLS ====================
+    let isPaused = false;
+    let timeScale = 1;
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      camera.position.set(100, 150, 250);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      isPaused = !isPaused;
+      document.getElementById('btn-pause').textContent = isPaused ? '▶ Resume' : '⏸ Pause';
+    });
+
+    document.getElementById('btn-speed').addEventListener('click', () => {
+      timeScale = timeScale === 1 ? 5 : timeScale === 5 ? 10 : 1;
+      document.getElementById('btn-speed').textContent = `⚡ Speed: ${timeScale}x`;
+    });
+
+    document.getElementById('btn-orbits').addEventListener('click', () => {
+      orbitsVisible = !orbitsVisible;
+      orbitLines.forEach(line => line.visible = orbitsVisible);
+      document.getElementById('btn-orbits').textContent = orbitsVisible ? '👁 Hide Orbits' : '👁 Show Orbits';
+    });
+
+    // ==================== ANIMATION ====================
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (!isPaused) {
+        Object.keys(celestialBodies).forEach(key => {
+          const body = celestialBodies[key];
+          if (!body.isMesh) return;
+          
+          const data = body.userData;
+
+          if (data.rotation) {
+            body.rotation.y += data.rotation * timeScale;
+          }
+
+          if (data.orbital && data.distance) {
+            data.angle = (data.angle || 0) + data.orbital * timeScale * 0.001;
+            body.position.x = Math.cos(data.angle) * data.distance;
+            body.position.z = Math.sin(data.angle) * data.distance;
+          }
+
+          if (data.parentKey && body.parent !== scene) {
+            data.angle = (data.angle || 0) + data.orbital * timeScale * 0.001;
+            body.position.x = Math.cos(data.angle) * data.distance;
+            body.position.z = Math.sin(data.angle) * data.distance;
+          }
+        });
+
+        asteroidBelt.rotation.y += 0.0001 * timeScale;
+        milkyWaySphere.rotation.y += 0.00005;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // ==================== RESPONSIVE ====================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==================== START ====================
+    setTimeout(() => {
+      document.getElementById('loading').style.display = 'none';
+    }, 1000);
+    
+    animate();
+  </script>
+</body>
+</html>
